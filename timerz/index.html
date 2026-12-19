@@ -166,7 +166,8 @@ h2{font-size:20px;font-weight:600;margin:30px 0 4px}
 #ask{position:absolute;inset:auto 0 0;background:var(--up);color:var(--ink);border-radius:28px 28px 0 0;padding:24px 20px calc(env(safe-area-inset-bottom,0px) + 22px);display:grid;gap:10px}
 #ask .go+button{min-height:54px;border:1px solid #565a59;border-radius:28px}
 #laps{max-height:24vh;overflow:auto;font-size:17px}#laps div{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
-#run[data-k=done] .ctl,#run[data-k=done] .prog,#run[data-k=done] .lft,#run[data-k=done] #x{display:none}
+#run[data-k=done] .ctl,#run[data-k=done] .prog,#run[data-k=done] .lft,#run[data-k=done] #x,#run[data-k=done] #mu{display:none}
+#again:not([hidden])+#ok{background:none;color:inherit;border:1px solid #565a59}
 #msg{font-size:15px;opacity:.75;text-align:center}
 @media(orientation:landscape) and (max-height:520px){.top{position:absolute;z-index:1;left:max(18px,env(safe-area-inset-left,0px));right:max(18px,env(safe-area-inset-right,0px));top:12px}#run{grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}#ph{font-size:24px}#nx{margin-bottom:6px}.mid{padding-top:34px}.ctl{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:50%;translate:0 -50%;flex-direction:column;gap:6px}#pp{width:64px;height:64px}.mid{margin-inline:70px}.lft{margin:6px 0 0}}
 #toast{box-shadow:0 8px 30px #0006;position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:54px}
@@ -174,7 +175,7 @@ h2{font-size:20px;font-weight:600;margin:30px 0 4px}
 </style>
 <section id="run" hidden aria-label="Entreno">
   <div id="fill"></div>
-  <div class="top"><div><div id="ph"></div><div id="rd"></div></div><button class="ic" id="x" aria-label="Terminar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="top"><div><div id="ph"></div><div id="rd"></div></div><button class="ic" id="mu" aria-label="Sonido" aria-pressed="true"></button><button class="ic" id="x" aria-label="Terminar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <div class="mid"><div class="num big" id="big" role="timer"></div></div>
   <div>
     <div id="gp" hidden></div>
@@ -184,6 +185,7 @@ h2{font-size:20px;font-weight:600;margin:30px 0 4px}
     <div class="lft"><span id="el"></span><span id="re"></span></div>
     <div class="ctl"><button id="pv" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM6 5v14"/></svg></button><button id="pp" aria-label="Pausar"></button><button id="nt" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></svg></button></div>
     <p id="msg"></p>
+    <button class="go" id="again" hidden style="margin-bottom:10px">Repetir</button>
     <button class="go" id="ok" hidden>Volver</button>
   </div>
   <div id="ask" hidden><button class="go" id="keep">Seguir</button><button id="fin">Terminar y guardar</button><button id="drop" class="dim">Descartar</button></div>
@@ -237,7 +239,8 @@ const clean=t=>({id:/^[\w-]{1,40}$/.test(t.id)?t.id:uid(),name:txt(t.name,'Sin n
 const cleanS=s=>({id:/^[\w-]{1,40}$/.test(s.id)?s.id:uid(),n:txt(s.n,'Entreno'),at:clamp(s.at,0,9e12,Date.now()),s:clamp(s.s,0,86400,0),done:!!s.done,...(Number.isFinite(s.km)?{km:Math.max(0,s.km)}:{}),...(s.run?{run:true}:{})});
 let T=load('timers',null);T=Array.isArray(T)?T.map(clean):DEF.map(clean);
 let L=load('log',[]);L=Array.isArray(L)?L.map(cleanS):[];
-const S={snd:true,cnt:true,mix:false,vib:true,...load('set',{})};
+const S={snd:true,cnt:true,mix:WEB,vib:true,...load('set',{})};
+if(WEB&&!S.m2){S.mix=true;S.m2=1;save('set',S)}
 const putT=()=>save('timers',T),putL=()=>save('log',L);
 
 function segs(t){
@@ -397,8 +400,11 @@ function begin(t,gps){const g=segs(t);if(!g.length)return toast('Añade al menos
 $('sw').onclick=()=>{R={sw:true,n:'Cronómetro',p:0,a:0,t0:Date.now(),on:false,laps:[]};show();nat();keepR()};
 function show(){P=[];gst={};lastPull=0;$('gp').hidden=!R.gps;$('gp').innerHTML='';nz('immersive',{on:true});$('ok').textContent='Volver';$('msg').textContent='';$('fill').style.transform='scaleY(0)';si=-1;last='';mute=false;G=R.sw?[]:segs(R.t);LEN=total(G);$('run').hidden=false;$('ask').hidden=true;$('ok').hidden=true;document.body.style.overflow='hidden';
  $('laps').innerHTML='';$('nx').textContent='';$('rtl').style.background=R.sw?'none':tl(G);document.querySelector('.prog').hidden=R.sw;$('pv').style.visibility=R.sw?'hidden':'';$('nt').style.visibility='';$('nt').setAttribute('aria-label',R.sw?'Marcar vuelta':'Siguiente');
- $('nt').innerHTML=R.sw?'<svg viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>':NT;if(R.sw)laps();btn();clearInterval(tick);tick=setInterval(draw,100);draw()}
+ $('nt').innerHTML=R.sw?'<svg viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>':NT;$('again').hidden=true;if(R.sw)laps();btn();mub();clearInterval(tick);tick=setInterval(draw,100);draw()}
 const NT=$('nt').innerHTML;
+function mub(){const b=$('mu');b.hidden=!!NZ||R.sw;b.setAttribute('aria-label',S.snd?'Quitar el sonido':'Activar el sonido');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>'+(S.snd?'<path d="M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11"/>':'<path d="M16 9.5l5 5M21 9.5l-5 5"/>')+'</svg>'}
+$('mu').onclick=e=>{e.stopPropagation();S.snd=!S.snd;save('set',S);mub();mute=false;if(S.snd){arm(track(G,LEN+1.4));if(R.on)sound(pos())}else au.pause();hint()};
+$('again').onclick=()=>begin(R.t);
 function btn(){$('pp').innerHTML=R.on?ICO.pause:ICO.play;$('pp').setAttribute('aria-label',R.on?'Pausar':'Seguir')}
 function big(s){if(s===last)return;last=s;const e=$('big');const n=s.length!==e.textContent.length;e.textContent=s;if(n)fit()}
 function fit(){const e=$('big'),m=e.parentNode,c=getComputedStyle(m);if(!m.clientWidth)return;e.style.fontSize='100px';const w=e.getBoundingClientRect().width,h=m.clientHeight-parseFloat(c.paddingTop);e.style.fontSize=Math.floor(Math.min(m.clientWidth*.98/w,h*1.05/100)*100)+'px'}
@@ -431,7 +437,7 @@ async function endRun(){const X=R;if(X.saving)return;X.saving=true;pause();$('as
  X.over=true;keepR();clearInterval(tick);awake(false);nz('eng.stop');nz('gps.stop',{discard:true});
  const r=$('run');r.dataset.k='done';r.classList.remove('last');$('gp').hidden=true;$('ph').textContent='Hecho';$('rd').textContent=`${fmt(s)}${has?', '+pace(c.d,c.t)+' por km':''}`;$('nx').textContent=has?'kilómetros':'Sin ruta: solo se ha guardado el tiempo';big(has?km(c.d/1000,2):fmt(s));$('ok').hidden=false;$('msg').textContent='';if(has){dt=id;$('ok').textContent='Ver carrera';view='det'}else view='home'}
 function end(done){if(R.over)return;if(R.gps)return endRun();if(NZ)setTimeout(()=>{if(!R||R.over)nz('eng.stop')},done?2300:0);const s=record(done);R.over=true;R.on=false;keepR();clearInterval(tick);awake(false);if(!done)au.pause();
- const r=$('run');r.dataset.k='done';$('fill').style.transform='scaleY(0)';r.classList.remove('last');$('ask').hidden=true;$('ph').textContent=done?'Hecho':'Guardado';$('rd').textContent=R.n;big(fmt(s));$('nx').textContent=okStore?'':'Este navegador no deja guardar: la sesión se perderá al cerrar.';$('ok').hidden=false;hint()}
+ const r=$('run');r.dataset.k='done';$('fill').style.transform='scaleY(0)';r.classList.remove('last');$('ask').hidden=true;$('ph').textContent=done?'Hecho':'Guardado';$('rd').textContent=R.n;big(fmt(s));$('nx').textContent=okStore?'':'Este navegador no deja guardar: la sesión se perderá al cerrar.';$('ok').hidden=false;$('again').hidden=!!R.sw;hint()}
 function close(){if((NZ||WEB)&&!R?.over){nz('eng.stop');if(R?.gps)nz('gps.stop',{discard:true})}nz('immersive',{on:false});clearInterval(tick);au.pause();awake(false);R=null;save('run',null);$('run').hidden=true;document.body.style.overflow='';go(view)}
 $('pp').onclick=()=>R.on?pause():resume();$('nt').onclick=next;$('pv').onclick=prev;$('ok').onclick=close;$('drop').onclick=close;
 $('x').onclick=()=>{if(pos()<1)return close();pause();$('ask').hidden=false};$('keep').onclick=()=>{$('ask').hidden=true;resume()};$('fin').onclick=()=>end(!!R.sw);
